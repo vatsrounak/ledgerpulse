@@ -1,0 +1,260 @@
+const MAX_ROWS = 2000;
+const MAX_FILE_SIZE = 512 * 1024;
+const MAX_FIELD_LENGTH = 250;
+const MAX_AMOUNT = 100_000_000_000;
+const MAX_CANDIDATES = 80_000;
+const HEADERS = {
+  invoices: ['invoice_id', 'customer', 'amount'],
+  deposits: ['deposit_id', 'customer', 'amount'],
+  payouts: ['deposit_id', 'fee', 'invoice_ids', 'allocated_amount'],
+} as const;
+
+type RecordKind = keyof typeof HEADERS;
+type AccountRecord = { id: string; customer: string; amount: number };
+type Payout = { id: string; fee: number; invoiceIds: string[]; allocated: number | null };
+type PaymentAdvice = { depositId: string; invoiceIds: string[]; reference: string };
+type Dataset = { invoices: AccountRecord[]; deposits: AccountRecord[]; payouts: Payout[]; advice?: PaymentAdvice[] };
+type Source = { kind: 'payout' | 'payment-advice'; reference: string; invoiceIds: string[] };
+type Allocation = { id: string; amount: number };
+type Claim = { source: Source; allocations: Allocation[]; fee: number | null; full: boolean };
+type DepositResult =
+  | { status: 'Reconciled' | 'Difference found'; source: Source; allocations: Allocation[]; fee: number | null; gross: number; expected: number; difference: number }
+  | { status: 'Review required'; source: Source; fee: number | null; reason: string }
+  | { status: 'Ambiguous match' | 'Search limited' | 'Possible match' | 'Unmatched'; fee: number | null; feeReference: string | null; options: string[][]; limited: boolean };
+
+export function parseAmount(value: string, allowZero = false): number {
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(value)) throw new Error('Use a rupee amount such as 19500 or 19500.25.');
+  const [whole, fraction = ''] = value.split('.');
+  const paise = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  if (paise > MAX_AMOUNT || (!allowZero && paise === 0)) throw new Error('Amount is outside the supported range.');
+  return paise;
+}
+
+export function parseCSV(input: string): string[][] {
+  if (new TextEncoder().encode(input).byteLength > MAX_FILE_SIZE) throw new Error('CSV exceeds the 512 KB limit.');
+  const text = input.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  let closed = false;
+
+  for (const character of text) {
+    if (quoted) {
+      if (character === '"') { quoted = false; closed = true; }
+      else field += character;
+    } else if (closed && character === '"') {
+      field += '"';
+      quoted = true;
+      closed = false;
+    } else if (character === ',' || character === '\n') {
+      row.push(field.trim());
+      field = '';
+      closed = false;
+      if (character === '\n') {
+        if (row.length > 1 || row.some(Boolean)) rows.push(row);
+        row = [];
+      }
+    } else if (closed) {
+      throw new Error('Unexpected text after a quoted CSV field.');
+    } else if (character === '"') {
+      if (field) throw new Error('Unexpected quote in an unquoted CSV field.');
+      quoted = true;
+    } else field += character;
+  }
+  if (quoted) throw new Error('A quoted CSV field is missing its closing quote.');
+  row.push(field.trim());
+  if (row.length > 1 || row.some(Boolean)) rows.push(row);
+  if (rows.length > MAX_ROWS + 1) throw new Error('Use at most 2,000 data rows per file.');
+  return rows;
+}
+
+function distinctIds(ids: string[]): boolean {
+  return ids.every(Boolean) && new Set(ids).size === ids.length;
+}
+
+export function readFile(kind: 'invoices' | 'deposits', text: string): AccountRecord[];
+export function readFile(kind: 'payouts', text: string): Payout[];
+export function readFile(kind: RecordKind, text: string): (AccountRecord | Payout)[] {
+  const [headers, ...rows] = parseCSV(text);
+  const expected = HEADERS[kind];
+  if (!headers || headers.length !== expected.length || headers.some((header, index) => header !== expected[index])) {
+    throw new Error('Expected headers: ' + expected.join(', ') + '.');
+  }
+  const records = new Map<string, AccountRecord | Payout>();
+  for (const [index, row] of rows.entries()) {
+    try {
+      if (row.length !== expected.length || !row[0] || row.some((value) => value.length > MAX_FIELD_LENGTH)) {
+        throw new Error('Check the column count, required ID, and 250-character field limit.');
+      }
+      const [id, second, third, fourth] = row;
+      let record: AccountRecord | Payout;
+      if (kind === 'payouts') {
+        const invoiceIds = third ? third.split('|').map((item) => item.trim()) : [];
+        if (!distinctIds(invoiceIds)) throw new Error('Use distinct invoice IDs separated by |.');
+        if (fourth && invoiceIds.length !== 1) throw new Error('An explicit allocation requires one invoice ID.');
+        record = { id, fee: parseAmount(second, true), invoiceIds, allocated: fourth ? parseAmount(fourth) : null };
+      } else {
+        if (!second) throw new Error('Enter a customer name.');
+        record = { id, customer: second, amount: parseAmount(third) };
+      }
+      if (records.has(id) && JSON.stringify(records.get(id)) !== JSON.stringify(record)) {
+        throw new Error('This ID has conflicting records.');
+      }
+      records.set(id, record);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error('Record ' + (index + 1) + ': ' + message);
+    }
+  }
+  return [...records.values()];
+}
+
+function sameCustomer(first: AccountRecord, second: AccountRecord): boolean {
+  return first.customer.toLowerCase() === second.customer.toLowerCase();
+}
+
+function possibleMatches(invoices: AccountRecord[], target: number, balance: Map<string, number>, budget: { remaining: number }) {
+  const eligible = invoices.filter(({ id }) => {
+    const amount = balance.get(id)!;
+    return amount > 0 && amount <= target;
+  });
+  const options: string[][] = [];
+  let checks = 0;
+  let limited = eligible.length > 60;
+  function search(start: number, remaining: number, selected: string[]) {
+    if (remaining === 0) {
+      options.push(selected);
+      return;
+    }
+    if (selected.length === 4) return;
+    for (let index = start; index < eligible.length; index++) {
+      if (options.length >= 6 || ++checks > MAX_CANDIDATES || budget.remaining === 0) { limited = true; return; }
+      budget.remaining--;
+      const { id } = eligible[index];
+      const amount = balance.get(id)!;
+      if (amount <= remaining) search(index + 1, remaining - amount, [...selected, id]);
+    }
+  }
+  if (!limited) search(0, target, []);
+  return { options, limited };
+}
+
+export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset) {
+  const byInvoice = new Map(invoices.map((invoice) => [invoice.id, invoice]));
+  const byPayout = new Map(payouts.map((payout) => [payout.id, payout]));
+  const byAdvice = new Map(advice.map((item) => [item.depositId, item]));
+  const depositIds = new Set(deposits.map(({ id }) => id));
+  for (const payout of payouts) {
+    if (!depositIds.has(payout.id)) throw new Error('Payout ' + payout.id + ' has no matching deposit ID.');
+  }
+  for (const item of advice) {
+    if (!depositIds.has(item.depositId)) throw new Error('Payment advice has no matching deposit ID.');
+  }
+
+  const balances = new Map(invoices.map(({ id, amount }) => [id, amount]));
+  const results = new Map<string, DepositResult>();
+  const claims = new Map<string, Claim>();
+  const claimsByInvoice = new Map<string, { full: boolean; amount: number }[]>();
+  const byCustomer = new Map<string, AccountRecord[]>();
+  for (const invoice of invoices) {
+    const customer = invoice.customer.toLowerCase();
+    const group = byCustomer.get(customer) ?? [];
+    group.push(invoice);
+    byCustomer.set(customer, group);
+  }
+
+  for (const deposit of deposits) {
+    const payout = byPayout.get(deposit.id);
+    const manual = byAdvice.get(deposit.id);
+    const fee = payout?.fee ?? null;
+    const source: Source | undefined = payout?.invoiceIds.length
+      ? { kind: 'payout', reference: payout.id, invoiceIds: payout.invoiceIds }
+      : manual && { kind: 'payment-advice', reference: manual.reference, invoiceIds: manual.invoiceIds };
+    if (!source) continue;
+    const allocated = source.kind === 'payout' ? payout?.allocated ?? null : null;
+    const allocations: Allocation[] = [];
+    for (const id of source.invoiceIds) {
+      const invoice = byInvoice.get(id);
+      if (invoice && sameCustomer(invoice, deposit)) allocations.push({ id, amount: allocated ?? invoice.amount });
+    }
+    if (allocations.length !== source.invoiceIds.length || allocations.length === 0 || !source.reference.trim()
+      || !distinctIds(source.invoiceIds) || allocations.some(({ id, amount }) => amount <= 0 || amount > balances.get(id)!)) {
+      results.set(deposit.id, { status: 'Review required', fee, source, reason: 'Check the source reference, invoice IDs, customer, and amounts.' });
+      continue;
+    }
+    const full = allocated === null;
+    claims.set(deposit.id, { source, allocations, fee, full });
+    for (const { id, amount } of allocations) {
+      const group = claimsByInvoice.get(id) ?? [];
+      group.push({ full, amount });
+      claimsByInvoice.set(id, group);
+    }
+  }
+
+  const conflicting = new Set<string>();
+  for (const [id, group] of claimsByInvoice) {
+    if (group.length > 1 && (group.some(({ full }) => full)
+      || group.reduce((total, { amount }) => total + amount, 0) > balances.get(id)!)) {
+      conflicting.add(id);
+    }
+  }
+  for (const deposit of deposits) {
+    const claim = claims.get(deposit.id);
+    if (!claim) continue;
+    const { source, allocations, fee } = claim;
+    if (allocations.some(({ id }) => conflicting.has(id))) {
+      results.set(deposit.id, { status: 'Review required', fee, source, reason: 'The same invoice has incompatible allocations across deposits.' });
+      continue;
+    }
+
+    const gross = allocations.reduce((total, { amount }) => total + amount, 0);
+    const expected = gross - (fee ?? 0);
+    if (expected <= 0) {
+      results.set(deposit.id, { status: 'Review required', fee, source, reason: 'The recorded fee leaves no positive payout to reconcile.' });
+      continue;
+    }
+    const difference = expected - deposit.amount;
+    if (difference === 0) {
+      for (const { id, amount } of allocations) balances.set(id, balances.get(id)! - amount);
+    }
+    results.set(deposit.id, { status: difference === 0 ? 'Reconciled' : 'Difference found', source, allocations, fee, gross, expected, difference });
+  }
+
+  const budget = { remaining: 300_000 };
+  for (const deposit of deposits) {
+    if (results.has(deposit.id)) continue;
+    const payout = byPayout.get(deposit.id);
+    const fee = payout?.fee ?? null;
+    const eligible = byCustomer.get(deposit.customer.toLowerCase()) ?? [];
+    const { options, limited } = possibleMatches(eligible, deposit.amount + (fee ?? 0), balances, budget);
+    const status = options.length > 1 ? 'Ambiguous match' : limited ? 'Search limited' : options.length === 1 ? 'Possible match' : 'Unmatched';
+    results.set(deposit.id, { status, fee, feeReference: payout?.id ?? null, options, limited });
+  }
+  return {
+    deposits: deposits.map((deposit) => ({ ...deposit, ...results.get(deposit.id)! })),
+    invoices: invoices.map((invoice) => ({ ...invoice, balance: balances.get(invoice.id)! })),
+  };
+}
+
+export function recordPaymentAdvice(dataset: Dataset, input: PaymentAdvice): Dataset {
+  const deposit = dataset.deposits.find(({ id }) => id === input.depositId);
+  if (!deposit) throw new Error('Choose a bank deposit before adding payment advice.');
+  if (dataset.payouts.some(({ id, invoiceIds }) => id === deposit.id && invoiceIds.length)) {
+    throw new Error('This deposit already has invoice references from the imported payout.');
+  }
+
+  const reference = input.reference.trim();
+  const invoiceIds = input.invoiceIds.map((id) => id.trim());
+  if (!reference || reference.length > MAX_FIELD_LENGTH || !invoiceIds.length || !distinctIds(invoiceIds)) {
+    throw new Error('Enter distinct invoice IDs and a source reference of at most 250 characters.');
+  }
+  const invoices = new Map(dataset.invoices.map((invoice) => [invoice.id, invoice]));
+  for (const id of invoiceIds) {
+    const invoice = invoices.get(id);
+    if (!invoice || !sameCustomer(invoice, deposit)) throw new Error('Each invoice ID must exist and belong to this customer.');
+  }
+
+  const advice = (dataset.advice ?? []).filter((item) => item.depositId !== deposit.id);
+  return { ...dataset, advice: [...advice, { depositId: deposit.id, invoiceIds, reference }] };
+}
