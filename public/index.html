@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Reconcile invoices, documented fees, and bank deposits in your browser.">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>LedgerPulse | Payment reconciliation</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#workbench">Skip to reconciliation</a>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>LedgerPulse</div>
+  </header>
+  <main id="workbench" class="workspace" tabindex="-1">
+    <header class="page-head">
+      <div><p class="context" id="workspace-context"></p><h1>Payment reconciliation</h1><p class="intro">See which invoices you can mark paid and trace each decision to its source.</p></div>
+      <div class="scenario-controls">
+        <div class="scenario-field"><label for="scenario">Sample scenario</label><select id="scenario"></select></div>
+        <button id="reset" class="button text" type="button">Reset sample</button>
+      </div>
+    </header>
+    <section class="summary" aria-label="Ledger overview" id="summary"></section>
+    <div class="work-grid">
+      <aside class="queue" aria-labelledby="queue-heading">
+        <div class="queue-heading"><h2 id="queue-heading">Bank deposits</h2><span id="deposit-count" class="count"></span></div>
+        <div id="deposits"></div>
+      </aside>
+      <section class="detail" aria-labelledby="detail-title">
+        <header class="detail-head"><div><p id="deposit-meta" class="context"></p><h2 id="detail-title">Deposit review</h2></div><span class="status" id="status"></span></header>
+        <div id="payout-details"></div>
+      </section>
+    </div>
+    <section class="invoices" aria-labelledby="invoice-title">
+      <header><h2 id="invoice-title">Invoices</h2><p>Balances reflect confirmed allocations.</p></header>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Invoice balances"><table><thead><tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Amount</th><th scope="col">Open balance</th><th scope="col">Status</th></tr></thead><tbody id="invoice-rows"></tbody></table></div>
+    </section>
+    <footer><span>LedgerPulse</span><span>Reconciliation runs in your browser.</span></footer>
+    <p class="sr-only" id="announcement" role="status"></p>
+  </main>
+</body>
+</html>

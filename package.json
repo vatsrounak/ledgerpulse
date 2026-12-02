@@ -9,7 +9,10 @@
   "scripts": {
     "compile": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run compile && node --test test/*.test.mjs"
+    "test": "npm run compile && node --test test/*.test.mjs",
+    "build": "npm run compile && node scripts/build.mjs",
+    "dev": "npm run build && node scripts/serve.mjs dist",
+    "preview": "node scripts/serve.mjs dist"
   },
   "devDependencies": {
     "typescript": "6.0.3"
