@@ -14,12 +14,13 @@
   <a class="skip" href="#workbench">Skip to reconciliation</a>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>LedgerPulse</div>
+    <div class="top-actions"><button id="import-open" class="button secondary" type="button">Import CSVs</button><button id="export" class="button primary" type="button">Export report</button></div>
   </header>
   <main id="workbench" class="workspace" tabindex="-1">
     <header class="page-head">
       <div><p class="context" id="workspace-context"></p><h1>Payment reconciliation</h1><p class="intro">See which invoices you can mark paid and trace each decision to its source.</p></div>
       <div class="scenario-controls">
-        <div class="scenario-field"><label for="scenario">Sample scenario</label><select id="scenario"></select></div>
+        <div class="scenario-field"><label for="scenario">Sample scenario</label><select id="scenario"><option value="" disabled>Choose a sample</option></select></div>
         <button id="reset" class="button text" type="button">Reset sample</button>
       </div>
     </header>
@@ -30,16 +31,38 @@
         <div id="deposits"></div>
       </aside>
       <section class="detail" aria-labelledby="detail-title">
-        <header class="detail-head"><div><p id="deposit-meta" class="context"></p><h2 id="detail-title">Deposit review</h2></div><span class="status" id="status"></span></header>
+        <header class="detail-head"><div><p id="deposit-meta" class="context"></p><h2 id="detail-title" tabindex="-1">Deposit review</h2></div><span class="status" id="status"></span></header>
         <div id="payout-details"></div>
+        <details id="review" class="review-editor" open>
+          <summary>Record payment advice</summary>
+          <form id="review-form">
+            <p>Enter the invoice IDs and the reference shown on the customer's payment advice.</p>
+            <div id="sample-advice" class="sample-advice"><p>Sample advice ADVICE-112 covers INV-104 and INV-112.</p><button id="apply-sample-advice" class="button secondary" type="button">Use sample payment advice</button></div>
+            <label for="review-ids">Invoice IDs separated by |</label><input id="review-ids" required maxlength="250">
+            <label for="review-reference">Payment advice reference</label><input id="review-reference" required maxlength="250">
+            <p id="review-error" class="error" role="alert" hidden></p>
+            <button type="submit" class="button primary">Apply references</button>
+          </form>
+        </details>
       </section>
     </div>
     <section class="invoices" aria-labelledby="invoice-title">
       <header><h2 id="invoice-title">Invoices</h2><p>Balances reflect confirmed allocations.</p></header>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Invoice balances"><table><thead><tr><th scope="col">Invoice</th><th scope="col">Customer</th><th scope="col">Amount</th><th scope="col">Open balance</th><th scope="col">Status</th></tr></thead><tbody id="invoice-rows"></tbody></table></div>
     </section>
-    <footer><span>LedgerPulse</span><span>Reconciliation runs in your browser.</span></footer>
+    <footer><span>LedgerPulse</span><span>CSV files and payment advice stay in this browser session.</span></footer>
     <p class="sr-only" id="announcement" role="status"></p>
   </main>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <header class="dialog-head"><h2 id="import-title">Import reconciliation files</h2><button id="import-close" class="button text" type="button" aria-label="Close import">Close</button></header>
+    <p>Use the templates below. A successful import replaces the current workspace. Each file can contain up to 2,000 rows and 512 KB.</p>
+    <form id="import-form">
+      <div class="file-row"><label for="invoices-file">Invoices CSV</label><button type="button" class="button text template" data-kind="invoices" aria-label="Download invoices template">Download template</button><input id="invoices-file" type="file" accept=".csv,text/csv" required></div>
+      <div class="file-row"><label for="deposits-file">Bank deposits CSV</label><button type="button" class="button text template" data-kind="deposits" aria-label="Download bank deposits template">Download template</button><input id="deposits-file" type="file" accept=".csv,text/csv" required></div>
+      <div class="file-row"><label for="payouts-file">Payout details CSV (optional)</label><button type="button" class="button text template" data-kind="payouts" aria-label="Download payout details template">Download template</button><input id="payouts-file" type="file" accept=".csv,text/csv"></div>
+      <p id="import-error" class="error" role="alert" hidden></p>
+      <button id="import-button" class="button primary" type="submit">Reconcile files</button>
+    </form>
+  </dialog>
 </body>
 </html>

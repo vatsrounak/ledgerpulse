@@ -61,6 +61,29 @@ test('identical duplicate rows collapse and conflicting duplicates fail', () => 
   assert.throws(() => readFile('invoices', input + 'INV-104,Northstar Studio,15000'), /conflicting records/);
 });
 
+test('payment advice can supply invoice IDs separately from a documented fee', () => {
+  const data = sample('ambiguous');
+  data.deposits[0].amount = 1_960_000;
+  data.payouts.push({ id: 'DEP-011', fee: 40_000, invoiceIds: [], allocated: null });
+  const resolved = reconcile(recordPaymentAdvice(data, sampleAdvice));
+  assert.equal(resolved.deposits[0].status, 'Reconciled');
+  assert.equal(resolved.deposits[0].source.reference, 'ADVICE-112');
+  assert.equal(resolved.deposits[0].feeReference, 'DEP-011');
+  assert.equal(resolved.deposits[0].fee, 40_000);
+  assert.deepEqual(balances(resolved), [0, 800_000, 0]);
+});
+
+test('a payout record with a blank fee preserves its invoice evidence without claiming a documented fee', () => {
+  const data = sample('exact');
+  data.deposits[0].amount = 2_000_000;
+  data.payouts = readFile('payouts', 'deposit_id,fee,invoice_ids,allocated_amount\nDEP-038,,INV-104|INV-108,\n');
+  const [deposit] = reconcile(data).deposits;
+  assert.equal(deposit.status, 'Reconciled');
+  assert.equal(deposit.source.reference, 'DEP-038');
+  assert.equal(deposit.fee, null);
+  assert.equal(deposit.feeReference, null);
+});
+
 test('documented installments reconcile but remain open until the full invoice is covered', () => {
   const invoices = [{ id: 'INV-1', customer: 'Client', amount: 6_000_000 }];
   const deposits = [{ id: 'D1', customer: 'Client', amount: 2_000_000 }, { id: 'D2', customer: 'Client', amount: 3_500_000 }];

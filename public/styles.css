@@ -84,12 +84,8 @@ h1 { font-size: clamp(2rem, 4.5vw, 3.125rem); letter-spacing: -.06em; line-heigh
 .review-result p { margin-block: 6px; }
 .match-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .match-options li { background: white; border: 1px solid #ead7cc; border-radius: 5px; padding: 6px 8px; }
-.lab { display: grid; gap: 10px; background: #f4f2ff; padding: 12px 14px; border-radius: 8px; }
-.lab h3 { font-size: .95rem; }
-.lab p { color: var(--muted); font-size: .875rem; margin-top: 4px; }
-.lab-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 13px; }
-.field-row { display: flex; gap: 5px; }
-#amount { width: 113px; min-height: 40px; border: 1px solid #cfd3e2; border-radius: 8px; padding-inline: 9px; }
+.sample-advice { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; padding: 8px 10px; background: white; border: 1px solid var(--rule); border-radius: 8px; }
+.review-editor p { font-size: .875rem; line-height: 1.45; }
 label { display: block; font-size: .875rem; font-weight: 650; margin-bottom: 4px; }
 .invoices { margin-top: 22px; background: white; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
 .invoices header { padding: 16px 20px 13px; }
@@ -107,7 +103,7 @@ dialog::backdrop { background: #111633a3; }
 dialog p { line-height: 1.45; color: var(--muted); }
 .file-row { margin: 14px 0; padding: 8px 0 14px; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }
 .file-row input { grid-column: 1 / -1; max-width: 100%; font-size: .875rem; }
-.error, .lab p.error { color: #8a2525; font-weight: 650; }
+.error { color: #8a2525; font-weight: 650; }
 #import-error { margin-bottom: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 760px) {

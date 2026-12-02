@@ -1,5 +1,5 @@
-import { readFile, reconcile } from './ledger.mjs';
-import { scenarios } from './sample.mjs';
+import { readFile, reconcile, recordPaymentAdvice } from './ledger.mjs';
+import { sampleAdvice, scenarios } from './sample.mjs';
 
 const get = (id) => document.getElementById(id);
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
@@ -14,11 +14,27 @@ let report;
 let activeId;
 let scenario = 'ambiguous';
 
+function download(filename, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function readDataset({ invoices, deposits, payouts }) {
+  const read = (kind, content) => {
+    try {
+      return readFile(kind, content);
+    } catch (error) {
+      throw new Error(kind.charAt(0).toUpperCase() + kind.slice(1) + ' CSV. ' + error.message);
+    }
+  };
   const next = {
-    invoices: readFile('invoices', invoices),
-    deposits: readFile('deposits', deposits),
-    payouts: payouts == null ? [] : readFile('payouts', payouts),
+    invoices: read('invoices', invoices),
+    deposits: read('deposits', deposits),
+    payouts: payouts == null ? [] : read('payouts', payouts),
   };
   if (!next.invoices.length || !next.deposits.length) throw new Error('Include at least one invoice and one deposit.');
   return next;
@@ -30,14 +46,14 @@ function sourceRecords(item) {
     ? [[item.source.kind === 'payout' ? 'Imported payout record' : 'Recorded payment advice', item.source.reference]]
     : [];
   if (item.source && !allocations.length) reference.push(['Referenced invoices', item.source.invoiceIds.join(', ')]);
-  const fee = item.fee !== null && (item.source?.kind === 'payout' || item.feeReference)
-    ? [['Payout fee record', rupees(item.fee)]]
+  const fee = item.feeReference
+    ? [['Payout fee record ' + item.feeReference, rupees(item.fee)]]
     : [];
   const records = [
     ...reference, ...allocations, ...fee,
     ['Bank deposit ' + item.id, rupees(item.amount)],
   ];
-  return '<details class="sources"><summary>View source records</summary><ul>'
+  return '<details class="sources"' + (item.source?.kind === 'payment-advice' ? ' open' : '') + '><summary>View source records</summary><ul>'
     + records.map(([label, value]) => '<li><span>' + escape(label) + '</span><strong>' + escape(value) + '</strong></li>').join('')
     + '</ul></details>';
 }
@@ -88,6 +104,12 @@ function render(announce = false) {
   get('status').className = 'status ' + statusClass(selected.status);
   get('status').textContent = selected.status;
   get('payout-details').innerHTML = payoutDetails(selected);
+  const advice = (dataset.advice ?? []).find(({ depositId }) => depositId === activeId);
+  get('review').hidden = selected.source?.kind === 'payout';
+  get('sample-advice').hidden = scenario !== 'ambiguous' || Boolean(advice);
+  get('review-ids').value = advice?.invoiceIds.join('|') ?? '';
+  get('review-reference').value = advice?.reference ?? '';
+  get('review-error').hidden = true;
   get('invoice-rows').innerHTML = report.invoices.map((invoice) => {
     const paid = invoice.balance === 0;
     const label = paid ? 'Paid' : invoice.balance < invoice.amount ? 'Partially paid' : 'Open';
@@ -97,12 +119,12 @@ function render(announce = false) {
   if (announce) get('announcement').textContent = selected.status + (selected.difference === undefined ? '.' : '. Difference ' + rupees(Math.abs(selected.difference)) + '.');
 }
 
-function setDataset(next, nextScenario) {
+function setDataset(next, nextScenario, depositId) {
   const nextReport = reconcile(next);
   dataset = next;
   report = nextReport;
   scenario = nextScenario;
-  activeId = report.deposits[0].id;
+  activeId = depositId ?? report.deposits[0].id;
   get('scenario').value = scenario;
   render(true);
 }
@@ -121,6 +143,78 @@ get('deposits').addEventListener('click', (event) => {
   activeId = report.deposits[Number(button.dataset.index)].id;
   render(true);
   get('deposits').querySelector('[aria-pressed="true"]').focus();
+});
+
+function applyAdvice(invoiceIds, reference) {
+  const error = get('review-error');
+  try {
+    const next = recordPaymentAdvice(dataset, { depositId: activeId, invoiceIds, reference });
+    setDataset(next, scenario, activeId);
+    get('detail-title').focus();
+  } catch (cause) {
+    error.textContent = cause.message;
+    error.hidden = false;
+  }
+}
+
+get('apply-sample-advice').addEventListener('click', () => applyAdvice(sampleAdvice.invoiceIds, sampleAdvice.reference));
+get('review-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  applyAdvice(get('review-ids').value.split('|'), get('review-reference').value);
+});
+
+get('export').addEventListener('click', () => {
+  const body = { version: 1, currency: 'INR', units: 'paise', sample: Boolean(scenario), paymentAdvice: dataset.advice ?? [], ...report };
+  download('ledgerpulse-report.json', JSON.stringify(body, null, 2) + '\n', 'application/json');
+});
+
+const dialog = get('import-dialog');
+let importGeneration = 0;
+get('import-open').addEventListener('click', () => dialog.showModal());
+get('import-close').addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  importGeneration++;
+  get('import-button').disabled = false;
+  get('import-error').hidden = true;
+});
+document.querySelectorAll('.template').forEach((button) => button.addEventListener('click', () => {
+  const { kind } = button.dataset;
+  download('ledgerpulse-' + kind + '.csv', scenarios.exact[kind], 'text/csv;charset=utf-8');
+}));
+
+get('import-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = get('import-button');
+  if (button.disabled) return;
+  const generation = ++importGeneration;
+  const alert = get('import-error');
+  alert.hidden = true;
+  button.disabled = true;
+  try {
+    const kinds = ['invoices', 'deposits', 'payouts'];
+    const files = await Promise.all(kinds.map(async (kind) => {
+      const file = get(kind + '-file').files[0];
+      if (!file) return [kind, null];
+      try {
+        if (file.size > 512 * 1024) throw new Error('CSV exceeds the 512 KB limit.');
+        return [kind, await file.text()];
+      } catch (error) {
+        throw new Error(kind.charAt(0).toUpperCase() + kind.slice(1) + ' CSV. ' + error.message);
+      }
+    }));
+    if (!dialog.open || generation !== importGeneration) return;
+    const next = readDataset(Object.fromEntries(files));
+    setDataset(next, '');
+    get('import-form').reset();
+    dialog.close();
+  } catch (error) {
+    if (!dialog.open || generation !== importGeneration) return;
+    alert.textContent = error.message;
+    alert.hidden = false;
+  } finally {
+    if (generation === importGeneration) button.disabled = false;
+  }
 });
 
 setDataset(readDataset(scenarios.ambiguous), 'ambiguous');
