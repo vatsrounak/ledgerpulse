@@ -10,23 +10,24 @@ LedgerPulse helps freelancers decide which invoices they can mark paid and see t
 | Plan | Inspected the prototype and turned the entrant’s browser-first decision into reconciliation rules and acceptance checks. | The plan defines when LedgerPulse can mark an invoice paid and when it keeps the balance open. [Approved plan](docs/reconciliation-plan.md) |
 | Build | Ported the prototype’s reconciliation logic to a shared TypeScript engine and connected it to the browser workflow. | The engine keeps amount-only matches open. Payment advice identifies exactly which invoices it can settle. [Shared engine](src/ledger.mts) · [Browser workflow](public/app.mjs) |
 | Test | Ran the build from a clean archive, used the browser controls, and compared the downloaded JSON with the displayed balances. | All 12 tests passed. A judge can repeat the advice, CSV recovery, and report checks. [Test report](docs/test-report.md) |
+| Review | Read the allocation and browser code, reproduced two gaps with synthetic CSVs, then added regressions and reran the browser workflow. | A capped search shows its limit. A conflicting claim keeps the invoice open while showing its fee and difference in the browser and JSON. [Findings and verification](docs/review-report.md) |
 
-**Lifecycle progress.** The four stages above have linked evidence. Review, Document, Ship, and Automate remain open.
+**Lifecycle progress.** Five stages have linked evidence. Document, Ship, and Automate remain open.
 
-## Codex Configurations Used for Each Stage
+## Codex models and reasoning effort used
 
-These configurations were used as per my understanding of what each stage required to achieve the goals set for them. The linked evidence above shows what Codex helped deliver.
+We used higher reasoning effort for decisions that could change which invoices appear paid, and lighter settings for repeatable work with clear outputs. [OpenAI model and effort guidance](https://learn.chatgpt.com/docs/models)
 
-| Stage | Model Used | Reasoning effort | Why it fits LedgerPulse |
+| Stage | Model used | Reasoning effort | How we used it |
 | --- | --- | --- | --- |
-| Understand | GPT-6.2 Sol | Medium | Trace invoices, payout reports, and bank credits together to see which source establishes the allocation or explains a difference. |
-| Plan | GPT-6.2 Astra | High | Work through tradeoffs between useful match suggestions and the stricter evidence required to mark an invoice paid. |
-| Build | GPT-6.2 Sol | Medium | Port the parser and matcher to TypeScript, then wire the shared engine into the browser against concrete acceptance cases. |
-| Test | GPT-6.2 Sol | Medium | Reproduce the clean build, exercise keyboard and CSV recovery paths, and compare the JSON report with the displayed invoice balances. |
-| Review | GPT-6.2 Astra | High | Challenge assumptions across deposits and sources. Look for overlapping claims, partial payments, and inconsistent records that could mark an invoice paid incorrectly. |
-| Document | GPT-6.2 Sol | Light | Turn verified setup commands, CSV field definitions, and the judge walkthrough into concise instructions. |
-| Ship | GPT-6.2 Sol | Medium | Verify that the deployed build loads signed out and that the sample workflow and report export work on the public URL. |
-| Automate | GPT-6.2 Sol | Medium | Wire the typecheck, tests, and build to a CI trigger and diagnose failures from an observed run. |
+| Understand | GPT-6.2 Sol | Medium | Traced invoices, payout reports, and bank credits to see which source establishes the allocation or explains a difference. |
+| Plan | GPT-6.2 Astra | High | Worked through the tradeoffs between showing useful match suggestions and requiring stronger evidence to mark an invoice paid. |
+| Build | GPT-6.2 Sol | Medium | Ported the parser and matcher to TypeScript and connected the shared engine to the browser against concrete acceptance cases. |
+| Test | GPT-6.2 Sol | Medium | Implemented and ran checks for keyboard use, CSV recovery, and report parity. Used GPT-6.2 Astra High to design financial invariants across multiple deposits. |
+| Review | GPT-6.2 Astra | High | Traced overlapping claims across payouts, bank credits, and invoice balances. Used GPT-6.2 Sol Medium to reproduce findings against fixed inputs. |
+| Document | GPT-6.2 Sol | Light | Turned setup commands, CSV field definitions, and the judge walkthrough into concise instructions. |
+| Ship | GPT-6.2 Sol | Medium | Prepared the deployment and checked the release candidate against the signed-out sample and export workflow. |
+| Automate | GPT-6.2 Sol | Medium | Set up the typecheck, tests, and build for the CI trigger and verified the commands locally. |
 
 ## Understand
 
@@ -67,3 +68,11 @@ These configurations were used as per my understanding of what each stage requir
 **Verification.** A clean archive of `6b9158f` installed, typechecked, passed all 12 tests, and built successfully. In a fresh browser, keyboard confirmation of `ADVICE-112` paid only `INV-104` and `INV-112`. The downloaded JSON matched the visible balances. An invalid CSV preserved the existing decision, a corrected import accepted manual advice, and the shortfall scenario displayed the ₹400 fee separately from the ₹100 difference. [Reproduction steps and observed results](docs/test-report.md)
 
 **Codex contribution.** Codex ran the checks in a clean environment, exercised the browser controls, and compared the downloaded data with the screen. The browser walkthrough used synthetic records without an independent participant.
+
+## Review
+
+### December 6, 2026
+
+**Scope and disposition.** Codex reviewed the approved reconciliation rules against the TypeScript engine and browser. It found two gaps after the original 12 tests passed. A deposit needing five invoices incorrectly appeared unmatched, and an overlapping claim hid amounts needed to explain a shortfall. Two regressions now verify that the search discloses its limit and a blocked allocation keeps its arithmetic visible without changing invoice balances.
+
+**Observed result.** All 14 tests and the build passed on Node.js 22 and 24. A fresh browser verified both fixes, the existing sample workflow, the JSON amounts, CSV recovery, and documented installments. [Findings, synthetic inputs, and reproduction steps](docs/review-report.md)

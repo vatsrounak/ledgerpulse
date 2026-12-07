@@ -109,6 +109,24 @@ test('full claims across deposits remain open, regardless of the order of the de
   }
 });
 
+test('overlapping claims preserve fee and difference details without allocating either deposit', () => {
+  const data = sample('shortfall');
+  data.deposits.push({ ...data.deposits[0], id: 'SECOND', amount: 1_960_000 });
+  data.payouts.push({ ...data.payouts[0], id: 'SECOND' });
+  const result = reconcile(data);
+  const [short, exact] = result.deposits;
+  assert.equal(short.status, 'Review required');
+  assert.match(short.reason, /incompatible allocations/);
+  assert.equal(short.gross, 2_000_000);
+  assert.equal(short.fee, 40_000);
+  assert.equal(short.feeReference, 'DEP-038');
+  assert.equal(short.expected, 1_960_000);
+  assert.equal(short.difference, 10_000);
+  assert.equal(exact.status, 'Review required');
+  assert.equal(exact.difference, 0);
+  assert.deepEqual(balances(result), [1_200_000, 800_000]);
+});
+
 test('missing or cross-customer references leave allocations open and imported refs are protected', () => {
   const data = sample('exact');
   assert.throws(() => recordPaymentAdvice(data, { ...sampleAdvice, depositId: 'DEP-038' }), /imported payout/);
@@ -147,4 +165,17 @@ test('a bounded search reports its limit and leaves balances open', () => {
   assert.equal(result.deposits[0].status, 'Search limited');
   assert.equal(result.deposits[0].limited, true);
   assert.ok(result.invoices.every(({ balance }) => balance === 100));
+});
+
+test('reaching the four-invoice search limit is distinct from finding no combination', () => {
+  const invoices = Array.from({ length: 5 }, (_, index) => ({ id: String(index), customer: 'Client', amount: 100 }));
+  const deposits = [{ id: 'D1', customer: 'Client', amount: 500 }];
+  const limited = reconcile({ invoices, deposits, payouts: [] });
+  assert.equal(limited.deposits[0].status, 'Search limited');
+  assert.deepEqual(limited.deposits[0].options, []);
+  assert.deepEqual(balances(limited), [100, 100, 100, 100, 100]);
+
+  const unmatched = reconcile({ invoices, deposits: [{ ...deposits[0], amount: 450 }], payouts: [] });
+  assert.equal(unmatched.deposits[0].status, 'Unmatched');
+  assert.equal(unmatched.deposits[0].limited, false);
 });

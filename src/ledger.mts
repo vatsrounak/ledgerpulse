@@ -16,9 +16,9 @@ type PaymentAdvice = { depositId: string; invoiceIds: string[]; reference: strin
 type Dataset = { invoices: AccountRecord[]; deposits: AccountRecord[]; payouts: Payout[]; advice?: PaymentAdvice[] };
 type Source = { kind: 'payout' | 'payment-advice'; reference: string; invoiceIds: string[] };
 type Allocation = { id: string; amount: number };
-type Claim = { source: Source; allocations: Allocation[]; fee: number | null; feeReference: string | null; full: boolean };
+type Claim = { source: Source; allocations: Allocation[]; fee: number | null; feeReference: string | null };
 type DepositResult =
-  | { status: 'Reconciled' | 'Difference found'; source: Source; allocations: Allocation[]; fee: number | null; feeReference: string | null; gross: number; expected: number; difference: number }
+  | (Claim & { status: 'Reconciled' | 'Difference found' | 'Review required'; gross: number; expected: number; difference: number; reason?: string })
   | { status: 'Review required'; source: Source; fee: number | null; feeReference: string | null; reason: string }
   | { status: 'Ambiguous match' | 'Search limited' | 'Possible match' | 'Unmatched'; fee: number | null; feeReference: string | null; options: string[][]; limited: boolean };
 
@@ -120,14 +120,26 @@ function possibleMatches(invoices: AccountRecord[], target: number, balance: Map
     return amount > 0 && amount <= target;
   });
   const options: string[][] = [];
+  if (eligible.length > 60) return { options, limited: true };
+
+  // If four invoices are already selected, check whether a fifth could still fit.
+  const smallestRemaining = new Array<number>(eligible.length + 1);
+  smallestRemaining[eligible.length] = Infinity;
+  for (let index = eligible.length - 1; index >= 0; index--) {
+    smallestRemaining[index] = Math.min(balance.get(eligible[index].id)!, smallestRemaining[index + 1]);
+  }
+
   let checks = 0;
-  let limited = eligible.length > 60;
+  let limited = false;
   function search(start: number, remaining: number, selected: string[]) {
     if (remaining === 0) {
       options.push(selected);
       return;
     }
-    if (selected.length === 4) return;
+    if (selected.length === 4) {
+      if (smallestRemaining[start] <= remaining) limited = true;
+      return;
+    }
     for (let index = start; index < eligible.length; index++) {
       if (options.length >= 6 || ++checks > MAX_CANDIDATES || budget.remaining === 0) { limited = true; return; }
       budget.remaining--;
@@ -136,7 +148,7 @@ function possibleMatches(invoices: AccountRecord[], target: number, balance: Map
       if (amount <= remaining) search(index + 1, remaining - amount, [...selected, id]);
     }
   }
-  if (!limited) search(0, target, []);
+  search(0, target, []);
   return { options, limited };
 }
 
@@ -185,7 +197,7 @@ export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset)
       continue;
     }
     const full = allocated === null;
-    claims.set(deposit.id, { source, allocations, fee, feeReference, full });
+    claims.set(deposit.id, { source, allocations, fee, feeReference });
     for (const { id, amount } of allocations) {
       const group = claimsByInvoice.get(id) ?? [];
       group.push({ full, amount });
@@ -203,23 +215,24 @@ export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset)
   for (const deposit of deposits) {
     const claim = claims.get(deposit.id);
     if (!claim) continue;
-    const { source, allocations, fee, feeReference } = claim;
+    const { allocations, fee } = claim;
+    const gross = allocations.reduce((total, { amount }) => total + amount, 0);
+    const expected = gross - (fee ?? 0);
+    const difference = expected - deposit.amount;
+    const breakdown = { ...claim, gross, expected, difference };
     if (allocations.some(({ id }) => conflicting.has(id))) {
-      results.set(deposit.id, { status: 'Review required', fee, feeReference, source, reason: 'The same invoice has incompatible allocations across deposits.' });
+      results.set(deposit.id, { ...breakdown, status: 'Review required', reason: 'The same invoice has incompatible allocations across deposits.' });
       continue;
     }
 
-    const gross = allocations.reduce((total, { amount }) => total + amount, 0);
-    const expected = gross - (fee ?? 0);
     if (expected <= 0) {
-      results.set(deposit.id, { status: 'Review required', fee, feeReference, source, reason: 'The recorded fee leaves no positive payout to reconcile.' });
+      results.set(deposit.id, { ...breakdown, status: 'Review required', reason: 'The recorded fee leaves no positive payout to reconcile.' });
       continue;
     }
-    const difference = expected - deposit.amount;
     if (difference === 0) {
       for (const { id, amount } of allocations) balances.set(id, balances.get(id)! - amount);
     }
-    results.set(deposit.id, { status: difference === 0 ? 'Reconciled' : 'Difference found', source, allocations, fee, feeReference, gross, expected, difference });
+    results.set(deposit.id, { ...breakdown, status: difference === 0 ? 'Reconciled' : 'Difference found' });
   }
 
   const budget = { remaining: 300_000 };

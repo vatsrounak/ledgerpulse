@@ -69,7 +69,7 @@ function payoutDetails(item) {
   if (item.difference === undefined) {
     const options = (item.options ?? []).map((ids) => '<li>' + ids.map(escape).join(' + ') + '</li>').join('');
     const explanation = item.reason ?? (options
-      ? 'These invoice amounts fit the deposit. Use payment advice to confirm which invoices were paid.'
+      ? 'These invoice balances fit the bank credit' + (item.fee > 0 ? ' plus the documented fee' : '') + '. Use payment advice to identify the invoices.'
       : 'Use payment advice to identify which invoices the deposit covers.');
     return '<div class="review-result"><p>' + escape(explanation) + '</p>'
       + (options ? '<ul class="match-options" aria-label="Possible invoice allocations">' + options + '</ul>' : '')
@@ -77,10 +77,12 @@ function payoutDetails(item) {
       + moneyBreakdown([['Bank credit', rupees(item.amount)], ['Fee', fee]]) + sourceRecords(item);
   }
   const title = item.difference > 0 ? 'Unexplained shortfall' : item.difference < 0 ? 'Unexplained surplus' : 'Remaining difference';
-  const explanation = item.difference ? 'Review the difference before marking invoices paid.' : 'The bank credit matches the recorded allocation.';
+  const explanation = item.reason ?? (item.difference
+    ? 'Review the difference before marking invoices paid.'
+    : 'The bank credit matches the recorded allocation.');
   const sign = item.difference > 0 ? '+' : item.difference < 0 ? '−' : '';
   return '<div class="payout-result ' + statusClass(item.status) + '"><div><p>' + title + '</p><strong>'
-    + sign + rupees(Math.abs(item.difference)) + '</strong></div><p>' + explanation + '</p></div>'
+    + sign + rupees(Math.abs(item.difference)) + '</strong></div><p>' + escape(explanation) + '</p></div>'
     + moneyBreakdown([
       ['Invoice total', rupees(item.gross)], [item.fee === null ? 'Fee' : 'Documented fee', fee],
       ['Expected bank credit', rupees(item.expected)], ['Observed bank credit', rupees(item.amount)],
