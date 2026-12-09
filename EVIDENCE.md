@@ -6,13 +6,16 @@ LedgerPulse helps freelancers decide which invoices they can mark paid and see t
 
 | Stage | What Codex did | What a judge can verify |
 | --- | --- | --- |
-| Understand | Compared payout documentation with three published accounts and checked two synthetic examples in integer paise. | A ₹20,000 credit can fit two invoice pairs. The records also show when a documented fee leaves a difference to investigate. [Worked examples](docs/understand-payout-research.md) |
-| Plan | Inspected the prototype and turned the entrant’s browser-first decision into reconciliation rules and acceptance checks. | The plan defines when LedgerPulse can mark an invoice paid and when it keeps the balance open. [Approved plan](docs/reconciliation-plan.md) |
-| Build | Ported the prototype’s reconciliation logic to a shared TypeScript engine and connected it to the browser workflow. | The engine keeps amount-only matches open. Payment advice identifies exactly which invoices it can settle. [Shared engine](src/ledger.mts) · [Browser workflow](public/app.mjs) |
-| Test | Ran the build from a clean archive, used the browser controls, and compared the downloaded JSON with the displayed balances. | All 12 tests passed. A judge can repeat the advice, CSV recovery, and report checks. [Test report](docs/test-report.md) |
+| Understand | Compared payout documentation with three published accounts and checked two synthetic examples in integer paise. | A ₹20,000 credit can fit two invoice pairs. The records also show when a documented fee leaves a difference to investigate. [Worked examples](https://github.com/vatsrounak/ledgerpulse/blob/d36deec856cdc4327fe5ce1f27f9130ab7b64a3a/docs/understand-payout-research.md) |
+| Plan | Inspected the prototype and turned the entrant’s browser-first decision into reconciliation rules and acceptance checks. | The plan defines when LedgerPulse can mark an invoice paid and when it keeps the balance open. [Approved plan](https://github.com/vatsrounak/ledgerpulse/blob/f5e29dd3ebd7a6741662635fbf247818f88abfdb/docs/reconciliation-plan.md) |
+| Build | Ported the prototype’s reconciliation logic to a shared TypeScript engine and connected it to the browser workflow. | The engine keeps amount-only matches open. Payment advice identifies exactly which invoices it can settle. [Shared engine](https://github.com/vatsrounak/ledgerpulse/blob/6b9158f527e20a0287f5bc90b879c9b3a842f2da/src/ledger.mts) |
+| Test | Ran the build from a clean archive, used the browser controls, and compared the downloaded JSON with the displayed balances. | All 12 tests passed. A judge can repeat the advice, CSV recovery, and report checks. [Test report](https://github.com/vatsrounak/ledgerpulse/blob/0ba52c88bdb68e9bacfd1b1e185ba28f62089104/docs/test-report.md) |
 | Review | Read the allocation and browser code, reproduced two gaps with synthetic CSVs, then added regressions and reran the browser workflow. | A capped search shows its limit. A conflicting claim keeps the invoice open while showing its fee and difference in the browser and JSON. [Findings and verification](docs/review-report.md) |
+| Document | Rewrote the judge walkthrough around the current controls and followed it from a clean build at desktop and mobile widths. | A judge can repeat the payment advice, inspect the shortfall, and import the supplied CSVs to export the same report. [Judge quick check](README.md#judge-quick-check) |
 
-**Lifecycle progress.** Five stages have linked evidence. Document, Ship, and Automate remain open.
+**Lifecycle progress.** Six stages have linked evidence. Ship and Automate await public verification.
+
+**Verified model usage.** The same three Review cases went to Sol Medium and Astra High in separate read-only archives. Both found the two regressions and correctly identified the cross-customer control. [Model record and benchmark](docs/model-discipline-benchmark.md)
 
 ## Codex models and reasoning effort used
 
@@ -76,3 +79,13 @@ We used higher reasoning effort for decisions that could change which invoices a
 **Scope and disposition.** Codex reviewed the approved reconciliation rules against the TypeScript engine and browser. It found two gaps after the original 12 tests passed. A deposit needing five invoices incorrectly appeared unmatched, and an overlapping claim hid amounts needed to explain a shortfall. Two regressions now verify that the search discloses its limit and a blocked allocation keeps its arithmetic visible without changing invoice balances.
 
 **Observed result.** All 14 tests and the build passed on Node.js 22 and 24. A fresh browser verified both fixes, the existing sample workflow, the JSON amounts, CSV recovery, and documented installments. [Findings, synthetic inputs, and reproduction steps](docs/review-report.md)
+
+## Document
+
+### December 6, 2026
+
+**Codex contribution.** Replaced the prototype walkthrough with the current controls and verified the README commands in clean source archives with the Review changes applied. `npm ci`, typechecking, all 14 tests, and the build passed on Node.js 22 and 24. The preview served the browser workbench from the Node.js 22 archive.
+
+**Observed result.** The updated steps worked in fresh browser contexts at 1440px and 375px. `ADVICE-112` paid the two named invoices and left `INV-108` open at ₹8,000. Codex inspected the payout shortfall, downloaded the three templates, verified that a conflicting ID preserved the previous report, then reimported the templates and checked the exported paise amounts. [Judge instructions](README.md#judge-quick-check)
+
+**Repository guidance in action.** The instruction to preserve invoice balances for unsupported allocations shaped the Review regression for two competing claims. Both deposits stayed under review and both invoice balances stayed open while the documented fee and discrepancy remained visible. [Repository instructions](AGENTS.md#development-checks) · [Regression check](test/ledger.test.mjs)
