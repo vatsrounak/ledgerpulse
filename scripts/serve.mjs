@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const directory = resolve(process.argv[2] ?? 'dist');
-const types = { html: 'text/html', mjs: 'text/javascript', css: 'text/css' };
+const types = { html: 'text/html; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png' };
 const port = Number(process.env.PORT ?? 4173);
-const routes = new Set(['index.html', 'app.mjs', 'ledger.mjs', 'sample.mjs', 'styles.css']);
+const routes = new Set(['index.html', 'app.mjs', 'ledger.mjs', 'sample.mjs', 'styles.css', 'favicon.png']);
 
 createServer(async (request, response) => {
   const pathname = request.url.split('?')[0];
@@ -17,7 +17,7 @@ createServer(async (request, response) => {
   try {
     const body = await readFile(resolve(directory, file));
     response.writeHead(200, {
-      'Content-Type': types[file.split('.').at(-1)] + '; charset=utf-8',
+      'Content-Type': types[file.split('.').at(-1)],
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     });
