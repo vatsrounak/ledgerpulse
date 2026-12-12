@@ -108,6 +108,8 @@ The December 12 unscripted audit found that an invoice ID containing a pipe coul
 
 **Repository guidance in action.** The instruction to preserve invoice balances for unsupported allocations shaped the Review regression for two competing claims. Both deposits stayed under review and both invoice balances stayed open while the documented fee and discrepancy remained visible. [Repository instructions](https://github.com/vatsrounak/ledgerpulse/blob/69b37dc27929ca63556ecf1a736a4003610390ad/AGENTS.md#development-checks) · [Regression check](https://github.com/vatsrounak/ledgerpulse/blob/69b37dc27929ca63556ecf1a736a4003610390ad/test/ledger.test.mjs)
 
+**Demo walkthrough.** Codex scripted the 90-second walkthrough capture against the live deployment and assembled local Kokoro-82M (`af_heart`) narration. [Demo video](https://youtu.be/4XRgIugi4ao)
+
 ## Ship
 
 ### December 12, 2026

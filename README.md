@@ -4,6 +4,8 @@ LedgerPulse helps freelancers see which invoices a bank deposit pays, what evide
 
 ![LedgerPulse workbench showing an ambiguous transfer and the Copy follow-up message button](docs/demo-preview.png)
 
+[Watch the 90-second demo video](https://youtu.be/4XRgIugi4ao)
+
 ## Judge quick check
 
 1. Open the [live demo](https://vatsrounak.github.io/ledgerpulse/) or start the [local preview](#run-locally). The default **Ambiguous bank transfer** sample shows two possible allocations for ₹20,000. Select **Copy follow-up message** to ask which invoices it covers. All three invoices are open.
