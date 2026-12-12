@@ -1,14 +1,13 @@
-import { readFile, reconcile, recordPaymentAdvice } from './ledger.mjs';
+import { buildFollowUpMessage, formatRupees as rupees, readFile, reconcile, recordPaymentAdvice } from './ledger.mjs';
 import { sampleAdvice, scenarios } from './sample.mjs';
 
 const get = (id) => document.getElementById(id);
-const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
-const rupees = (paise) => money.format(paise / 100);
 const escape = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[character]);
 const sum = (records) => records.reduce((total, record) => total + record.amount, 0);
 const statusClass = (status) => status === 'Reconciled' ? 'positive' : 'attention';
+const followUpAction = '<div class="follow-up-action"><button type="button" class="button secondary" data-copy-follow-up>Copy follow-up message</button></div>';
 let dataset;
 let report;
 let activeId;
@@ -73,7 +72,8 @@ function payoutDetails(item) {
       : 'Use payment advice to identify which invoices the deposit covers.');
     return '<div class="review-result"><p>' + escape(explanation) + '</p>'
       + (options ? '<ul class="match-options" aria-label="Possible invoice allocations">' + options + '</ul>' : '')
-      + (item.limited ? '<p>Search limit reached. The list may omit possible matches.</p>' : '') + '</div>'
+      + (item.limited ? '<p>Search limit reached. The list may omit possible matches.</p>' : '')
+      + (item.status === 'Ambiguous match' ? followUpAction : '') + '</div>'
       + moneyBreakdown([['Bank credit', rupees(item.amount)], ['Fee', fee]]) + sourceRecords(item);
   }
   const title = item.difference > 0 ? 'Unexplained shortfall' : item.difference < 0 ? 'Unexplained surplus' : 'Remaining difference';
@@ -82,7 +82,8 @@ function payoutDetails(item) {
     : 'The bank credit matches the recorded allocation.');
   const sign = item.difference > 0 ? '+' : item.difference < 0 ? '−' : '';
   return '<div class="payout-result ' + statusClass(item.status) + '"><div><p>' + title + '</p><strong>'
-    + sign + rupees(Math.abs(item.difference)) + '</strong></div><p>' + escape(explanation) + '</p></div>'
+    + sign + rupees(Math.abs(item.difference)) + '</strong></div><p>' + escape(explanation) + '</p>'
+    + (item.status === 'Difference found' ? followUpAction : '') + '</div>'
     + moneyBreakdown([
       ['Invoice total', rupees(item.gross)], [item.fee === null ? 'Fee' : 'Documented fee', fee],
       ['Expected bank credit', rupees(item.expected)], ['Observed bank credit', rupees(item.amount)],
@@ -145,6 +146,49 @@ get('deposits').addEventListener('click', (event) => {
   activeId = report.deposits[Number(button.dataset.index)].id;
   render(true);
   get('deposits').querySelector('[aria-pressed="true"]').focus();
+});
+
+get('payout-details').addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-copy-follow-up]');
+  if (!button) return;
+  const deposit = report.deposits.find(({ id }) => id === activeId);
+  const message = buildFollowUpMessage(deposit, report.invoices);
+  if (message === null) return;
+
+  const announcement = get('announcement');
+  announcement.textContent = '';
+  try {
+    await navigator.clipboard.writeText(message);
+    if (button.isConnected) {
+      button.nextElementSibling?.remove();
+      announcement.textContent = 'Copied follow-up message';
+    }
+    return;
+  } catch {
+    // Try copying a text selection when clipboard access is unavailable.
+  }
+  if (!button.isConnected) return;
+
+  const field = button.nextElementSibling ?? document.createElement('textarea');
+  field.className = 'follow-up-message';
+  field.setAttribute('aria-label', 'Follow-up message');
+  field.readOnly = true;
+  field.value = message;
+  button.after(field);
+  field.focus();
+  field.select();
+
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    // Leave the text selected so the user can copy it manually.
+  }
+  if (copied) {
+    field.remove();
+    button.focus();
+  }
+  announcement.textContent = copied ? 'Copied follow-up message' : 'Follow-up message selected for manual copy';
 });
 
 function applyAdvice(invoiceIds, reference) {

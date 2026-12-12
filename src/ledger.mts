@@ -22,6 +22,34 @@ type DepositResult =
   | { status: 'Review required'; source: Source; fee: number | null; feeReference: string | null; reason: string }
   | { status: 'Ambiguous match' | 'Search limited' | 'Possible match' | 'Unmatched'; fee: number | null; feeReference: string | null; options: string[][]; limited: boolean };
 
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+
+export function formatRupees(paise: number): string {
+  return inr.format(paise / 100);
+}
+
+export function buildFollowUpMessage(deposit: AccountRecord & DepositResult, invoices: readonly AccountRecord[]): string | null {
+  if (deposit.status === 'Ambiguous match') {
+    const firstInvoiceId = deposit.options[0]?.[0];
+    const customer = invoices.find(({ id }) => id === firstInvoiceId)?.customer ?? deposit.customer;
+    return [
+      `Hi ${customer}, we received ${formatRupees(deposit.amount)} (deposit ${deposit.id}).`,
+      'Could you confirm which invoices this payment covers?',
+      ...deposit.options.map((ids) => '- ' + ids.join(' + ')),
+    ].join('\n');
+  }
+
+  if (deposit.status === 'Difference found') {
+    const fee = deposit.fee === null ? '' : ` after a documented fee of ${formatRupees(deposit.fee)}`;
+    const discrepancy = deposit.difference > 0 ? 'shortfall' : 'overpayment';
+    return `Hi ${deposit.customer}, we received ${formatRupees(deposit.amount)} (deposit ${deposit.id}). `
+      + `We expected ${formatRupees(deposit.expected)}${fee}, leaving an unexplained ${discrepancy} of ${formatRupees(Math.abs(deposit.difference))}. `
+      + 'Could you clarify the difference?';
+  }
+
+  return null;
+}
+
 export function parseAmount(value: string, allowZero = false): number {
   if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(value)) throw new Error('Use a rupee amount such as 19500 or 19500.25.');
   const [whole, fraction = ''] = value.split('.');
