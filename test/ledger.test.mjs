@@ -154,9 +154,51 @@ test('documented installments reconcile but remain open until the full invoice i
   assert.deepEqual(balances(result), [500_000]);
   assert.equal(result.deposits[0].fee, 0);
   payouts[1].allocated = 4_500_000;
+  deposits[1].amount = 4_500_000;
   const overlap = reconcile({ invoices, deposits, payouts });
   assert.deepEqual(overlap.deposits.map(({ status }) => status), ['Review required', 'Review required']);
   assert.deepEqual(balances(overlap), [6_000_000]);
+});
+
+test('payment advice settles a suggested remainder without reopening the earlier installment', () => {
+  const invoices = [{ id: 'INV-1', customer: 'Client', amount: 10_000 }];
+  const deposits = [{ id: 'D1', customer: 'Client', amount: 6_000 }, { id: 'D2', customer: 'Client', amount: 4_000 }];
+  const payouts = [{ id: 'D1', fee: 0, invoiceIds: ['INV-1'], allocated: 6_000 }];
+  const dataset = { invoices, deposits, payouts };
+  const before = reconcile(dataset);
+  assert.equal(before.deposits[0].status, 'Reconciled');
+  assert.equal(before.deposits[1].status, 'Possible match');
+  assert.deepEqual(balances(before), [4_000]);
+
+  const advice = { depositId: 'D2', invoiceIds: ['INV-1'], reference: 'REMAINDER' };
+  const recorded = recordPaymentAdvice(dataset, advice);
+  for (const data of [recorded, recordPaymentAdvice(recorded, advice), { ...recorded, deposits: [...deposits].reverse() }]) {
+    const result = reconcile(data);
+    assert.ok(result.deposits.every(({ status }) => status === 'Reconciled'));
+    assert.deepEqual(result.deposits.find(({ id }) => id === 'D2').allocations, [{ id: 'INV-1', amount: 4_000 }]);
+    assert.deepEqual(result.deposits.find(({ id }) => id === 'D1'), before.deposits[0]);
+    assert.deepEqual(balances(result), [0]);
+  }
+});
+
+test('a discrepant installment leaves a separate exact installment reconciled in either order', () => {
+  const invoices = [{ id: 'INV-1', customer: 'Client', amount: 10_000 }];
+  const deposits = [{ id: 'D1', customer: 'Client', amount: 6_000 }, { id: 'D2', customer: 'Client', amount: 4_000 }];
+  const payouts = [
+    { id: 'D1', fee: 0, invoiceIds: ['INV-1'], allocated: 6_000 },
+    { id: 'D2', fee: 200, invoiceIds: ['INV-1'], allocated: 5_000 },
+  ];
+  for (const order of [deposits, [...deposits].reverse()]) {
+    const result = reconcile({ invoices, deposits: order, payouts });
+    const exact = result.deposits.find(({ id }) => id === 'D1');
+    const discrepancy = result.deposits.find(({ id }) => id === 'D2');
+    assert.equal(exact.status, 'Reconciled');
+    assert.equal(discrepancy.status, 'Difference found');
+    assert.equal(discrepancy.fee, 200);
+    assert.equal(discrepancy.expected, 4_800);
+    assert.equal(discrepancy.difference, 800);
+    assert.deepEqual(balances(result), [4_000]);
+  }
 });
 
 test('full claims across deposits remain open, regardless of the order of the deposits', () => {

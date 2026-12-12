@@ -12,13 +12,15 @@ const HEADERS = {
 type RecordKind = keyof typeof HEADERS;
 type AccountRecord = { id: string; customer: string; amount: number };
 type Payout = { id: string; fee: number | null; invoiceIds: string[]; allocated: number | null };
-type PaymentAdvice = { depositId: string; invoiceIds: string[]; reference: string };
+type AdviceInput = { depositId: string; invoiceIds: string[]; reference: string };
+type PaymentAdvice = AdviceInput & { remainderAmounts?: number[] };
 type Dataset = { invoices: AccountRecord[]; deposits: AccountRecord[]; payouts: Payout[]; advice?: PaymentAdvice[] };
 type Source = { kind: 'payout' | 'payment-advice'; reference: string; invoiceIds: string[] };
 type Allocation = { id: string; amount: number };
 type Claim = { source: Source; allocations: Allocation[]; fee: number | null; feeReference: string | null };
+type ClaimBreakdown = Claim & { gross: number; expected: number; difference: number };
 type DepositResult =
-  | (Claim & { status: 'Reconciled' | 'Difference found' | 'Review required'; gross: number; expected: number; difference: number; reason?: string })
+  | (ClaimBreakdown & { status: 'Reconciled' | 'Difference found' | 'Review required'; reason?: string })
   | { status: 'Review required'; source: Source; fee: number | null; feeReference: string | null; reason: string }
   | { status: 'Ambiguous match' | 'Search limited' | 'Possible match' | 'Unmatched'; fee: number | null; feeReference: string | null; options: string[][]; limited: boolean };
 
@@ -198,7 +200,7 @@ export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset)
 
   const balances = new Map(invoices.map(({ id, amount }) => [id, amount]));
   const results = new Map<string, DepositResult>();
-  const claims = new Map<string, Claim>();
+  const claims = new Map<string, ClaimBreakdown>();
   const claimsByInvoice = new Map<string, { full: boolean; amount: number }[]>();
   const byCustomer = new Map<string, AccountRecord[]>();
   for (const invoice of invoices) {
@@ -218,18 +220,34 @@ export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset)
       : manual && { kind: 'payment-advice', reference: manual.reference, invoiceIds: manual.invoiceIds };
     if (!source) continue;
     const allocated = source.kind === 'payout' ? payout?.allocated ?? null : null;
+    const remainderAmounts = source.kind === 'payment-advice' ? manual?.remainderAmounts : undefined;
     const allocations: Allocation[] = [];
-    for (const id of source.invoiceIds) {
+    for (const [index, id] of source.invoiceIds.entries()) {
       const invoice = byInvoice.get(id);
-      if (invoice && sameCustomer(invoice, deposit)) allocations.push({ id, amount: allocated ?? invoice.amount });
+      if (invoice && sameCustomer(invoice, deposit)) {
+        const amount = remainderAmounts ? remainderAmounts[index] : allocated ?? invoice.amount;
+        allocations.push({ id, amount });
+      }
     }
     if (allocations.length !== source.invoiceIds.length || allocations.length === 0 || !source.reference.trim()
-      || !distinctIds(source.invoiceIds) || allocations.some(({ id, amount }) => amount <= 0 || amount > balances.get(id)!)) {
+      || !distinctIds(source.invoiceIds)
+      || allocations.some(({ id, amount }) => !Number.isSafeInteger(amount) || amount <= 0 || amount > balances.get(id)!)) {
       results.set(deposit.id, { status: 'Review required', fee, feeReference, source, reason: 'Check the source reference, invoice IDs, customer, and amounts.' });
       continue;
     }
-    const full = allocated === null;
-    claims.set(deposit.id, { source, allocations, fee, feeReference });
+    const full = allocated === null && !remainderAmounts;
+    const gross = allocations.reduce((total, { amount }) => total + amount, 0);
+    const expected = gross - (fee ?? 0);
+    const difference = expected - deposit.amount;
+    const claim = { source, allocations, fee, feeReference, gross, expected, difference };
+    // A discrepant installment cannot allocate funds. Whole-invoice claims retain their overlap check.
+    if (!full && difference !== 0) {
+      results.set(deposit.id, expected <= 0
+        ? { ...claim, status: 'Review required', reason: 'The recorded fee leaves no positive payout to reconcile.' }
+        : { ...claim, status: 'Difference found' });
+      continue;
+    }
+    claims.set(deposit.id, claim);
     for (const { id, amount } of allocations) {
       const group = claimsByInvoice.get(id) ?? [];
       group.push({ full, amount });
@@ -247,24 +265,20 @@ export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset)
   for (const deposit of deposits) {
     const claim = claims.get(deposit.id);
     if (!claim) continue;
-    const { allocations, fee } = claim;
-    const gross = allocations.reduce((total, { amount }) => total + amount, 0);
-    const expected = gross - (fee ?? 0);
-    const difference = expected - deposit.amount;
-    const breakdown = { ...claim, gross, expected, difference };
+    const { allocations, expected, difference } = claim;
     if (allocations.some(({ id }) => conflicting.has(id))) {
-      results.set(deposit.id, { ...breakdown, status: 'Review required', reason: 'The same invoice has incompatible allocations across deposits.' });
+      results.set(deposit.id, { ...claim, status: 'Review required', reason: 'The same invoice has incompatible allocations across deposits.' });
       continue;
     }
 
     if (expected <= 0) {
-      results.set(deposit.id, { ...breakdown, status: 'Review required', reason: 'The recorded fee leaves no positive payout to reconcile.' });
+      results.set(deposit.id, { ...claim, status: 'Review required', reason: 'The recorded fee leaves no positive payout to reconcile.' });
       continue;
     }
     if (difference === 0) {
       for (const { id, amount } of allocations) balances.set(id, balances.get(id)! - amount);
     }
-    results.set(deposit.id, { ...breakdown, status: difference === 0 ? 'Reconciled' : 'Difference found' });
+    results.set(deposit.id, { ...claim, status: difference === 0 ? 'Reconciled' : 'Difference found' });
   }
 
   const budget = { remaining: 300_000 };
@@ -283,7 +297,7 @@ export function reconcile({ invoices, deposits, payouts, advice = [] }: Dataset)
   };
 }
 
-export function recordPaymentAdvice(dataset: Dataset, input: PaymentAdvice): Dataset {
+export function recordPaymentAdvice(dataset: Dataset, input: AdviceInput): Dataset {
   const deposit = dataset.deposits.find(({ id }) => id === input.depositId);
   if (!deposit) throw new Error('Choose a bank deposit before adding payment advice.');
   if (dataset.payouts.some(({ id, invoiceIds }) => id === deposit.id && invoiceIds.length)) {
@@ -302,5 +316,14 @@ export function recordPaymentAdvice(dataset: Dataset, input: PaymentAdvice): Dat
   }
 
   const advice = (dataset.advice ?? []).filter((item) => item.depositId !== deposit.id);
-  return { ...dataset, advice: [...advice, { depositId: deposit.id, invoiceIds, reference }] };
+  const before = reconcile({ ...dataset, advice });
+  const open = new Map(before.invoices.map(({ id, balance }) => [id, balance]));
+  const remainderAmounts = invoiceIds.map((id) => open.get(id)!);
+  const includesPartialInvoice = invoiceIds.some((id) => open.get(id)! < invoices.get(id)!.amount);
+  const recorded: PaymentAdvice = { depositId: deposit.id, invoiceIds, reference };
+  if (includesPartialInvoice && remainderAmounts.every((amount) => amount > 0)) {
+    // Keep the amounts seen when the reviewer recorded the advice, independent of deposit order.
+    recorded.remainderAmounts = remainderAmounts;
+  }
+  return { ...dataset, advice: [...advice, recorded] };
 }
