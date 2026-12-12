@@ -4,7 +4,7 @@ LedgerPulse helps freelancers decide which invoices they can mark paid and see t
 
 ## How we used Codex
 
-| Stage | What Codex did | What a judge can verify |
+| Stage | What Codex did | Verifiable outcome |
 | --- | --- | --- |
 | Understand | Compared payout documentation with three published accounts, checked two synthetic examples in integer paise, and related the findings to the entrant’s billing experience and informal freelancer feedback. | A ₹20,000 credit can fit two invoice pairs. The records also show when a documented fee leaves a difference to investigate. [Worked examples](https://github.com/vatsrounak/ledgerpulse/blob/d36deec856cdc4327fe5ce1f27f9130ab7b64a3a/docs/understand-payout-research.md) |
 | Plan | Inspected the prototype and turned the entrant’s browser-first decision into reconciliation rules and acceptance checks. | The plan defines when LedgerPulse can mark an invoice paid and when it keeps the balance open. [Approved plan](https://github.com/vatsrounak/ledgerpulse/blob/f5e29dd3ebd7a6741662635fbf247818f88abfdb/docs/reconciliation-plan.md) |
@@ -17,7 +17,7 @@ LedgerPulse helps freelancers decide which invoices they can mark paid and see t
 
 **Lifecycle progress.** All 8 stages have linked, publicly verified evidence.
 
-**Verified model usage.** Sol Medium and Astra High both scored 3/3 on the bounded Review reproduction, while Astra High traced silent wrong-invoice settlement and caught a missing copied-message warning in the unscripted audit with Sol Light (38s vs. 9s). Use Sol Light for prose and quick triage, Sol Medium for bounded reproductions, and Astra High for open-ended financial and cross-module audits. [Model record and benchmark](docs/model-discipline-benchmark.md)
+**Verified model usage.** Sol Medium and Astra High both scored 3/3 on the bounded Review reproduction (30s vs. 29s), while Astra High traced silent wrong-invoice settlement and caught a missing copied-message warning in the unscripted audit with Sol Light (38s vs. 9s). Use Sol Light for prose and quick triage, Sol Medium for bounded reproductions, and Astra High for open-ended financial and cross-module audits. [Model record and benchmark](docs/model-discipline-benchmark.md)
 
 ## Codex models and reasoning effort used
 
