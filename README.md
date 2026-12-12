@@ -34,7 +34,7 @@ Open **Import CSVs** to download the three matching templates. Use the headers i
 | Bank deposits | `deposit_id,customer,amount` | Unique bank deposit ID, customer, and positive amount. |
 | Payout details | `deposit_id,fee,invoice_ids,allocated_amount` | The matching deposit ID. Leave the fee blank when no fee is documented. Use `0` for a documented zero fee. Separate known invoice IDs with a vertical bar. Use the last column for a documented installment on a single invoice. |
 
-The payout file is optional. Each CSV supports up to 2,000 records and 512 KB. Identical duplicate IDs collapse into one record. A conflicting ID rejects the import and preserves the current workspace. Amount-only suggestions can include up to four invoices from the same customer. The workbench marks incomplete searches as limited and keeps suggested allocations open until a source confirms them.
+The payout file is optional. Invoice IDs cannot contain `|` because it separates invoice IDs in payout and payment advice references. Each CSV supports up to 2,000 records and 512 KB. Identical duplicate IDs collapse into one record. A conflicting ID rejects the import and preserves the current workspace. Amount-only suggestions can include up to four invoices from the same customer. The workbench marks incomplete searches as limited and keeps suggested allocations open until a source confirms them.
 
 Imported files and payment advice stay in browser memory for the open session. If you need a record, select **Export report** before closing or replacing the workspace. Report amounts are in integer paise.
 

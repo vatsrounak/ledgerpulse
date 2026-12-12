@@ -25,6 +25,23 @@ test('an ambiguous transfer follow-up includes the deposit and all candidate pai
   ].join('\n'));
 });
 
+test('an ambiguous transfer follow-up warns when candidate search is limited', () => {
+  const customer = 'Northstar Studio';
+  const { deposits: [deposit], invoices } = reconcile({
+    invoices: Array.from({ length: 7 }, (_, index) => ({ id: 'I' + (index + 1), customer, amount: 1 })),
+    deposits: [{ id: 'DEP-001', customer, amount: 1 }],
+    payouts: [],
+  });
+  assert.equal(deposit.status, 'Ambiguous match');
+  assert.equal(deposit.limited, true);
+  assert.equal(buildFollowUpMessage(deposit, invoices), [
+    'Hi Northstar Studio, we received ₹0.01 (deposit DEP-001).',
+    'Could you confirm which invoices this payment covers?',
+    '- I1', '- I2', '- I3', '- I4', '- I5', '- I6',
+    'Additional matching combinations may exist. Please reply with the exact invoice numbers.',
+  ].join('\n'));
+});
+
 test('a shortfall follow-up separates the expected credit, fee, and difference', () => {
   const { deposits: [deposit], invoices } = reconcile(sample('shortfall'));
   assert.equal(deposit.status, 'Difference found');
@@ -97,6 +114,12 @@ test('identical duplicate rows collapse and conflicting duplicates fail', () => 
   const duplicate = input.trimEnd().split('\n').at(-1);
   assert.deepEqual(reconcile({ ...data, invoices: readFile('invoices', input + duplicate) }), reconcile(data));
   assert.throws(() => readFile('invoices', input + 'INV-104,Northstar Studio,15000'), /conflicting records/);
+});
+
+test('invoice CSV rejects IDs containing the payout and advice separator', () => {
+  const csv = 'invoice_id,customer,amount\nA,Northstar Studio,6\nB,Northstar Studio,4\nA|B,Northstar Studio,10\n';
+  assert.throws(() => readFile('invoices', csv),
+    /Record 3: Invoice IDs cannot contain \|\. It separates invoice IDs in payout and payment advice references\./);
 });
 
 test('payment advice can supply invoice IDs separately from a documented fee', () => {

@@ -36,6 +36,7 @@ export function buildFollowUpMessage(deposit: AccountRecord & DepositResult, inv
       `Hi ${customer}, we received ${formatRupees(deposit.amount)} (deposit ${deposit.id}).`,
       'Could you confirm which invoices this payment covers?',
       ...deposit.options.map((ids) => '- ' + ids.join(' + ')),
+      ...(deposit.limited ? ['Additional matching combinations may exist. Please reply with the exact invoice numbers.'] : []),
     ].join('\n');
   }
 
@@ -123,6 +124,9 @@ export function readFile(kind: RecordKind, text: string): (AccountRecord | Payou
         if (fourth && invoiceIds.length !== 1) throw new Error('An explicit allocation requires one invoice ID.');
         record = { id, fee: second ? parseAmount(second, true) : null, invoiceIds, allocated: fourth ? parseAmount(fourth) : null };
       } else {
+        if (kind === 'invoices' && id.includes('|')) {
+          throw new Error('Invoice IDs cannot contain |. It separates invoice IDs in payout and payment advice references.');
+        }
         if (!second) throw new Error('Enter a customer name.');
         record = { id, customer: second, amount: parseAmount(third) };
       }
