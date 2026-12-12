@@ -2,6 +2,15 @@
 
 LedgerPulse helps freelancers decide which invoices they can mark paid and see the evidence behind each decision.
 
+## Pack contents
+
+All eight lifecycle stages, commit-pinned proofs, CI runs, and linked stage reports are indexed in **this file (`EVIDENCE.md`)**:
+
+- **This file (`EVIDENCE.md`)** — Full 8-stage index (Understand → Automate), live verification results, and PR/Actions links.
+- **[docs/model-discipline-benchmark.md](docs/model-discipline-benchmark.md)** — Stage-by-stage model & reasoning-effort log plus both controlled and unscripted A/B benchmarks.
+- **[AGENTS.md](AGENTS.md)** — Repository instructions and development checks that guided Codex across sessions.
+- **`docs/` stage reports** — [Payout research](docs/understand-payout-research.md), [reconciliation plan](docs/reconciliation-plan.md), [test report](docs/test-report.md), and [review report](docs/review-report.md).
+
 ## How we used Codex
 
 | Stage | What Codex did | Verifiable outcome |
