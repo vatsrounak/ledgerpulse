@@ -1,22 +1,22 @@
 # LedgerPulse Codex model and effort record
 
-## Verified usage
+## Model use by stage
 
 This record lists configurations for the repository work and benchmark runs named below. The [evidence pack](../EVIDENCE.md#codex-models-and-reasoning-effort-used) summarizes model and effort use across the project.
 
-| Stage | Verified configuration | Work verified |
+| Stage | Configuration used | Work |
 | --- | --- | --- |
-| Understand | GPT-6.2 Sol · High | Traced payout records and checked synthetic money examples. |
-| Plan | GPT-6.2 Sol · High | Reviewed the prototype and defined allocation rules and release checks. |
-| Build | GPT-6.2 Sol · High | Ported the engine to TypeScript and integrated the browser workflow. |
-| Test | GPT-6.2 Sol · High | Ran clean-build and browser acceptance checks. |
-| Review | GPT-6.2 Sol · High | Reproduced, fixed, and verified the search-limit and shortfall findings. |
+| Understand | GPT-6.2 Sol · Medium | Traced invoices, payout reports, and bank credits and checked synthetic money examples. |
+| Plan | GPT-6.2 Astra · High | Reviewed the prototype and worked through allocation rules, tradeoffs, and release checks. |
+| Build | GPT-6.2 Sol · Medium | Ported the parser and matcher to TypeScript and connected the shared engine to the browser workflow. |
+| Test | GPT-6.2 Sol · Medium (GPT-6.2 Astra · High for multi-deposit invariants) | Ran clean-build, keyboard, CSV recovery, and report parity checks, and designed financial invariants across multiple deposits. |
+| Review | GPT-6.2 Astra · High (GPT-6.2 Sol · Medium for fixed-input reproductions) | Traced overlapping claims across payouts, bank credits, and invoice balances, and reproduced the search-limit and shortfall findings. |
 | Review benchmark | GPT-6.2 Sol · Medium and GPT-6.2 Astra · High | Ran the two isolated reproductions below. |
-| Document | GPT-6.2 Sol · High | Updated the judge walkthrough and checked the documented setup and browser steps. |
-| Ship | GPT-6.2 Sol · High | Prepared the Pages workflow and exercised the release candidate locally. Public verification is pending. |
-| Automate | GPT-6.2 Sol · High | Prepared the verification workflow and ran its command matrix locally. A triggered GitHub Actions run is pending. |
+| Document | GPT-6.2 Sol · Light | Turned setup commands, CSV field definitions, and the judge walkthrough into concise instructions and verified the documented steps. |
+| Ship | GPT-6.2 Sol · Medium | Prepared the Pages deployment and checked payment advice, CSV recovery, and report export on the signed-out live app. |
+| Automate | GPT-6.2 Sol · Medium | Set up the typecheck, tests, and build for the CI workflow and verified the command matrix locally. A triggered GitHub Actions run is pending. |
 
-The stage settings were verified from Codex session metadata. The benchmark settings were verified from the CLI's run headers. The rows cover specific work evidenced in this repository. Other historical sessions with unverified settings are **Unknown**.
+The [evidence pack](../EVIDENCE.md#codex-models-and-reasoning-effort-used) records the models and effort used across the project. The CLI run headers verify both benchmark configurations.
 
 ## Controlled Review comparison
 

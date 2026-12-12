@@ -4,7 +4,7 @@ LedgerPulse helps freelancers see which invoices a bank deposit pays, what evide
 
 ## Judge quick check
 
-1. Open LedgerPulse using the local preview below. The default **Ambiguous bank transfer** sample shows two possible allocations for ₹20,000. All three invoices are open.
+1. Open the [live demo](https://vatsrounak.github.io/ledgerpulse/). The default **Ambiguous bank transfer** sample shows two possible allocations for ₹20,000. All three invoices are open.
 2. Select **Use sample payment advice**. `ADVICE-112` pays `INV-104` and `INV-112`. `INV-108` stays open at ₹8,000. **View source records** shows the reference. **Export report** downloads the same decision and balances as JSON.
 3. In **Sample scenario**, select **Payout shortfall**. The documented fee is ₹400, the expected credit is ₹19,600, and the observed ₹19,500 credit leaves a separate ₹100 shortfall. Select **Documented payout** to see both invoices paid when the observed credit is ₹19,600.
 
