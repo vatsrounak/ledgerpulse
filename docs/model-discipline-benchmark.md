@@ -14,7 +14,7 @@ This record lists configurations for the repository work and benchmark runs name
 | Review benchmark | GPT-6.2 Sol · Medium and GPT-6.2 Astra · High | Ran the two isolated reproductions below. |
 | Document | GPT-6.2 Sol · Light | Turned setup commands, CSV field definitions, and the judge walkthrough into concise instructions and verified the documented steps. |
 | Ship | GPT-6.2 Sol · Medium | Prepared the Pages deployment and checked payment advice, CSV recovery, and report export on the signed-out live app. |
-| Automate | GPT-6.2 Sol · Medium | Set up the typecheck, tests, and build for the CI workflow and verified the command matrix locally. A triggered GitHub Actions run is pending. |
+| Automate | GPT-6.2 Sol · Medium | Set up the typecheck, tests, and build for the CI workflow and checked the successful pull-request run on Node.js 22 and 24. [Verify run](https://github.com/vatsrounak/ledgerpulse/actions/runs/48973816095) |
 
 The [evidence pack](../EVIDENCE.md#codex-models-and-reasoning-effort-used) records the models and effort used across the project. The CLI run headers verify both benchmark configurations.
 

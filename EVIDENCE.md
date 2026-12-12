@@ -9,12 +9,13 @@ LedgerPulse helps freelancers decide which invoices they can mark paid and see t
 | Understand | Compared payout documentation with three published accounts and checked two synthetic examples in integer paise. | A ₹20,000 credit can fit two invoice pairs. The records also show when a documented fee leaves a difference to investigate. [Worked examples](https://github.com/vatsrounak/ledgerpulse/blob/d36deec856cdc4327fe5ce1f27f9130ab7b64a3a/docs/understand-payout-research.md) |
 | Plan | Inspected the prototype and turned the entrant’s browser-first decision into reconciliation rules and acceptance checks. | The plan defines when LedgerPulse can mark an invoice paid and when it keeps the balance open. [Approved plan](https://github.com/vatsrounak/ledgerpulse/blob/f5e29dd3ebd7a6741662635fbf247818f88abfdb/docs/reconciliation-plan.md) |
 | Build | Ported the prototype’s reconciliation logic to a shared TypeScript engine and connected it to the browser workflow. | The engine keeps amount-only matches open. Payment advice identifies exactly which invoices it can settle. [Shared engine](https://github.com/vatsrounak/ledgerpulse/blob/6b9158f527e20a0287f5bc90b879c9b3a842f2da/src/ledger.mts) |
-| Test | Ran the build from a clean archive, used the browser controls, and compared the downloaded JSON with the displayed balances. | All 12 tests passed. A judge can repeat the advice, CSV recovery, and report checks. [Test report](https://github.com/vatsrounak/ledgerpulse/blob/0ba52c88bdb68e9bacfd1b1e185ba28f62089104/docs/test-report.md) |
+| Test | Verified the clean build and browser workflow, then tested the follow-up messages and clipboard fallback. | The initial run passed 12 tests. The expanded suite passed 18 tests, and both follow-up examples copied at desktop and mobile widths. [Initial test report](https://github.com/vatsrounak/ledgerpulse/blob/0ba52c88bdb68e9bacfd1b1e185ba28f62089104/docs/test-report.md) · [Follow-up checks](#follow-up-message-checks) |
 | Review | Read the allocation and browser code, reproduced two gaps with synthetic CSVs, then added regressions and reran the browser workflow. | A capped search shows its limit. A conflicting claim keeps the invoice open while showing its fee and difference in the browser and JSON. [Findings and verification](https://github.com/vatsrounak/ledgerpulse/blob/3eef644e3f32aaee81b26312fc7a3dbc58236d19/docs/review-report.md) |
 | Document | Rewrote the judge walkthrough around the current controls and followed it from a clean build at desktop and mobile widths. | A judge can repeat the payment advice, inspect the shortfall, and import the supplied CSVs to export the same report. [Verified walkthrough](https://github.com/vatsrounak/ledgerpulse/blob/3c8532cbc4f0fab9986f90cc79e15ce73653f069/README.md#judge-quick-check) |
 | Ship | Configured GitHub Pages, deployed the approved commit, and verified the public workbench in fresh browser contexts. | The demo opens signed out at desktop and mobile widths. Payment advice, CSV recovery, and JSON export work on the deployed build. [Live demo](https://vatsrounak.github.io/ledgerpulse/) · [Deployment run](https://github.com/vatsrounak/ledgerpulse/actions/runs/48824061214) |
+| Automate | Added and exercised a GitHub Actions verification matrix for Node.js 22 and 24. | Both jobs passed after the follow-up pull request opened. [Verify run](https://github.com/vatsrounak/ledgerpulse/actions/runs/48973816095) |
 
-**Lifecycle progress.** Seven stages have linked evidence. The separate Node.js verification matrix remains open for Automate.
+**Lifecycle progress.** All eight stages have linked evidence.
 
 **Verified model usage.** The same three Review cases went to Sol Medium and Astra High in separate read-only archives. Both found the two regressions and correctly identified the cross-customer control. [Model record and benchmark](docs/model-discipline-benchmark.md)
 
@@ -31,7 +32,7 @@ We used higher reasoning effort for decisions that could change which invoices a
 | Review | GPT-6.2 Astra | High | Traced overlapping claims across payouts, bank credits, and invoice balances. Used GPT-6.2 Sol Medium to reproduce findings against fixed inputs. |
 | Document | GPT-6.2 Sol | Light | Turned setup commands, CSV field definitions, and the judge walkthrough into concise instructions. |
 | Ship | GPT-6.2 Sol | Medium | Prepared the deployment and checked the release candidate against the signed-out sample and export workflow. |
-| Automate | GPT-6.2 Sol | Medium | Set up the typecheck, tests, and build for the CI trigger and verified the commands locally. |
+| Automate | GPT-6.2 Sol | Medium | Set up the typecheck, tests, and build for the CI trigger and checked the pull-request run. |
 
 ## Understand
 
@@ -65,6 +66,8 @@ We used higher reasoning effort for decisions that could change which invoices a
 
 **Codex contribution.** Codex reused the prototype’s parser, matching logic, and browser layout, then separated the fee record from the allocation source and tested missing, conflicting, and provisional evidence.
 
+**December 12 follow-up.** Codex added a pure plain-text message builder and a clipboard action on ambiguous and discrepant deposit cards. The workbench uses the existing paise values and shows the draft in a local text field if clipboard access is blocked. [Implementation PR](https://github.com/vatsrounak/ledgerpulse/pull/1)
+
 ## Test
 
 ### December 4, 2026
@@ -73,9 +76,9 @@ We used higher reasoning effort for decisions that could change which invoices a
 
 **Codex contribution.** Codex ran the checks in a clean environment, exercised the browser controls, and compared the downloaded data with the screen. The browser walkthrough used synthetic records without an independent participant.
 
-### December 12, 2026
+### Follow-up message checks
 
-**Follow-up messages.** Codex added plain-text client messages for ambiguous transfers and payout discrepancies. All 18 tests passed, including cases for candidate pairs, a documented ₹400 fee and ₹100 shortfall, an overpayment without a fee record, and a matched deposit. Fresh Chrome contexts at 1440px and 375px copied both demo messages with zero console errors and only same-origin requests. When clipboard access was blocked, the full text was selected for manual copy. [Screenshot](docs/demo-preview.png) · [Regression tests](test/ledger.test.mjs)
+On December 12, 2026, Codex tested plain-text client messages for ambiguous transfers and payout discrepancies. All 18 tests passed, including cases for candidate pairs, a documented ₹400 fee and ₹100 shortfall, an overpayment without a fee record, and a matched deposit. Fresh Chrome contexts at 1440px and 375px copied both demo messages with zero console errors and only same-origin requests. When clipboard access was blocked, the full text was selected for manual copy. [Screenshot](docs/demo-preview.png) · [Regression tests](test/ledger.test.mjs)
 
 ## Review
 
@@ -102,3 +105,9 @@ We used higher reasoning effort for decisions that could change which invoices a
 **Deployment.** Codex enabled GitHub Pages to publish through GitHub Actions and pushed the approved release commit `4f77ce504950db447c3082b29714a08dec7b5cce` to `main`. The push triggered **Publish demo**. Dependency installation, typechecking, tests, the static build, and deployment all succeeded. [Deployment run](https://github.com/vatsrounak/ledgerpulse/actions/runs/48824061214)
 
 **Signed-out verification.** Fresh Chrome contexts at 1440px and 375px loaded the live demo. `ADVICE-112` paid `INV-104` and `INV-112` and left `INV-108` open at ₹8,000. The shortfall sample showed the documented ₹400 fee and ₹100 shortfall. An invalid CSV preserved the previous report. The three supplied templates then imported successfully, and the downloaded JSON matched the reconciled balances. Both browser runs recorded zero errors and only same-origin GET requests. On December 12, all six served assets matched the clean Node.js 24 build byte for byte. [Live demo](https://vatsrounak.github.io/ledgerpulse/)
+
+## Automate
+
+### December 12, 2026
+
+**Trigger and result.** Opening the follow-up pull request triggered **Verify** for commit `77ed61b459ae738ebdf5bbc7117cca5e81d050b4`. Both the Node.js 22 job and the Node.js 24 job passed dependency installation, typechecking, tests, the static build, and the built browser module syntax check. The same workflow is configured to run on pushes to `main`. [Pull request](https://github.com/vatsrounak/ledgerpulse/pull/1) · [Passing Verify run](https://github.com/vatsrounak/ledgerpulse/actions/runs/48973816095)
