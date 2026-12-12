@@ -38,4 +38,11 @@ The payout file is optional. Invoice IDs cannot contain `|` because it separates
 
 Imported files and payment advice stay in browser memory for the open session. If you need a record, select **Export report** before closing or replacing the workspace. Report amounts are in integer paise.
 
-See the [Codex evidence pack](EVIDENCE.md) for the development record.
+## Codex evidence pack
+
+All eight lifecycle stages, commit-pinned proofs, CI runs, and linked stage reports are indexed in **[EVIDENCE.md](EVIDENCE.md)**:
+
+- **[EVIDENCE.md](EVIDENCE.md)** — Full 8-stage index (Understand → Automate), live verification results, and PR/Actions links.
+- **[docs/model-discipline-benchmark.md](docs/model-discipline-benchmark.md)** — Stage-by-stage model & reasoning-effort log plus both controlled and unscripted A/B benchmarks.
+- **[AGENTS.md](AGENTS.md)** — Repository instructions and development checks that guided Codex across sessions.
+- **`docs/` stage reports** — [Payout research](docs/understand-payout-research.md), [reconciliation plan](docs/reconciliation-plan.md), [test report](docs/test-report.md), and [review report](docs/review-report.md).
