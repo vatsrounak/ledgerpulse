@@ -84,6 +84,9 @@ h1 { font-size: clamp(2rem, 4.5vw, 3.125rem); letter-spacing: -.06em; line-heigh
 .review-result p { margin-block: 6px; }
 .match-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .match-options li { background: white; border: 1px solid #ead7cc; border-radius: 5px; padding: 6px 8px; }
+.review-result .follow-up-action { margin-top: 12px; }
+.payout-result .follow-up-action { flex-basis: 100%; }
+.follow-up-message { display: block; width: 100%; min-height: 6rem; margin-top: 8px; padding: 8px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
 .sample-advice { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; padding: 8px 10px; background: white; border: 1px solid var(--rule); border-radius: 8px; }
 .review-editor p { font-size: .875rem; line-height: 1.45; }
 label { display: block; font-size: .875rem; font-weight: 650; margin-bottom: 4px; }

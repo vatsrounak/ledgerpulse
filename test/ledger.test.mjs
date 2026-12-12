@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, parseCSV, readFile, reconcile, recordPaymentAdvice } from '../.build/ledger.mjs';
+import { buildFollowUpMessage, parseAmount, parseCSV, readFile, reconcile, recordPaymentAdvice } from '../.build/ledger.mjs';
 import { scenarios, sampleAdvice } from '../public/sample.mjs';
 
 function sample(name) {
@@ -13,6 +13,44 @@ function sample(name) {
 }
 
 const balances = (report) => report.invoices.map(({ balance }) => balance);
+
+test('an ambiguous transfer follow-up includes the deposit and all candidate pairs', () => {
+  const { deposits: [deposit], invoices } = reconcile(sample('ambiguous'));
+  assert.equal(deposit.status, 'Ambiguous match');
+  assert.equal(buildFollowUpMessage(deposit, invoices), [
+    'Hi Northstar Studio, we received ₹20,000.00 (deposit DEP-011).',
+    'Could you confirm which invoices this payment covers?',
+    '- INV-104 + INV-108',
+    '- INV-104 + INV-112',
+  ].join('\n'));
+});
+
+test('a shortfall follow-up separates the expected credit, fee, and difference', () => {
+  const { deposits: [deposit], invoices } = reconcile(sample('shortfall'));
+  assert.equal(deposit.status, 'Difference found');
+  assert.equal(buildFollowUpMessage(deposit, invoices),
+    'Hi Northstar Studio, we received ₹19,500.00 (deposit DEP-038). '
+    + 'We expected ₹19,600.00 after a documented fee of ₹400.00, leaving an unexplained shortfall of ₹100.00. '
+    + 'Could you clarify the difference?');
+});
+
+test('an overpayment follow-up omits a fee when the payout has no fee record', () => {
+  const data = sample('exact');
+  data.deposits[0].amount = 2_010_000;
+  data.payouts[0].fee = null;
+  const { deposits: [deposit], invoices } = reconcile(data);
+  assert.equal(deposit.status, 'Difference found');
+  assert.equal(buildFollowUpMessage(deposit, invoices),
+    'Hi Northstar Studio, we received ₹20,100.00 (deposit DEP-038). '
+    + 'We expected ₹20,000.00, leaving an unexplained overpayment of ₹100.00. '
+    + 'Could you clarify the difference?');
+});
+
+test('a matched transfer has no follow-up message', () => {
+  const { deposits: [deposit], invoices } = reconcile(sample('exact'));
+  assert.equal(deposit.status, 'Reconciled');
+  assert.equal(buildFollowUpMessage(deposit, invoices), null);
+});
 
 test('a documented fee and a shortfall are separate, and open balances are preserved', () => {
   const result = reconcile(sample('shortfall'));

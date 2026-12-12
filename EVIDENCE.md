@@ -73,6 +73,10 @@ We used higher reasoning effort for decisions that could change which invoices a
 
 **Codex contribution.** Codex ran the checks in a clean environment, exercised the browser controls, and compared the downloaded data with the screen. The browser walkthrough used synthetic records without an independent participant.
 
+### December 12, 2026
+
+**Follow-up messages.** Codex added plain-text client messages for ambiguous transfers and payout discrepancies. All 18 tests passed, including cases for candidate pairs, a documented ₹400 fee and ₹100 shortfall, an overpayment without a fee record, and a matched deposit. Fresh Chrome contexts at 1440px and 375px copied both demo messages with zero console errors and only same-origin requests. When clipboard access was blocked, the full text was selected for manual copy. [Screenshot](docs/demo-preview.png) · [Regression tests](test/ledger.test.mjs)
+
 ## Review
 
 ### December 6, 2026
